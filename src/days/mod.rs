@@ -49,6 +49,7 @@ pub type Render = fn(&str, &std::path::Path) -> Result<(), String>;
 #[cfg(feature = "viz")]
 pub fn viz(day: u8) -> Option<Render> {
     match day {
+        1 => Some(day01::viz::render),
         _ => None,
     }
 }

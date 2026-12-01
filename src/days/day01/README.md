@@ -8,4 +8,9 @@ Setup a counter map to record occurences as the list is wlaked. Could be more ef
 
 ## Visualization
 
-_Not rendered yet. Run `cargo run --release --features viz -- viz 1` once `viz.rs` exists._
+![Day 1 visualization](viz.gif)
+
+One bar per distinct value, sorted by value, filling in as the input is read (yellow = counted this frame).
+At the end the three most common values turn green (part 1) and the three least common turn red (part 2).
+
+Regenerate with `cargo run --release --features viz -- viz 1`.

@@ -3,6 +3,9 @@
 use std::collections::HashMap;
 use crate::utils;
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 fn count_occurs(_input: &str) -> Vec<(i32, i32)> {
     // create a counter to record occurences as we loop through the input
     let mut counter = HashMap::new();
