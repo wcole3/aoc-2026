@@ -3,3 +3,5 @@
 # Puzzle inputs are personal; AoC asks that they not be shared.
 inputs/*
 !inputs/.gitkeep
+
+.vscode/
