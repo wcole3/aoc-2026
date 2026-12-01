@@ -23,19 +23,41 @@ pub fn read_input(day: u8) -> Result<String, String> {
     load(&input_path(day))
 }
 
-/// The example input from the puzzle text, stored next to the day's code.
-pub fn read_example(day: u8) -> Result<String, String> {
-    load(&day_dir(day).join("example.txt"))
+/// `<repo>/src/days/dayNN/example.txt`
+pub fn example_path(day: u8) -> PathBuf {
+    day_dir(day).join("example.txt")
 }
 
-/// Read a file and trim trailing newlines.
+/// The example input from the puzzle text, stored next to the day's code.
+pub fn read_example(day: u8) -> Result<String, String> {
+    load(&example_path(day))
+}
+
+/// Normalize raw input: drop a UTF-8 BOM, turn CRLF into LF, trim trailing newlines.
+/// Day tests run `include_str!` examples through this so they match `-e`.
+pub fn clean(raw: &str) -> String {
+    raw.trim_start_matches('\u{feff}')
+        .replace("\r\n", "\n")
+        .trim_end_matches('\n')
+        .to_string()
+}
+
+/// Read a file and [`clean`] it.
 pub fn load(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path)
-        .map(|s| s.trim_end_matches(['\n', '\r']).to_string())
+        .map(|s| clean(&s))
         .map_err(|e| format!("could not read {}: {e}", path.display()))
 }
 
-/// Lines with any `\r` removed.
+/// Like [`load`], but a missing file is `Ok(None)`. Any other failure is still an error.
+pub fn load_optional(path: &Path) -> Result<Option<String>, String> {
+    if path.try_exists().is_ok_and(|exists| !exists) {
+        return Ok(None);
+    }
+    load(path).map(Some)
+}
+
+/// Lines, CRLF-safe.
 pub fn lines(input: &str) -> Vec<&str> {
     input.lines().collect()
 }
@@ -122,6 +144,37 @@ mod tests {
         std::fs::write(&path, "a\nb\r\n\n").unwrap();
         assert_eq!(load(&path).unwrap(), "a\nb");
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn clean_normalizes_crlf_bom_and_trailing_newlines() {
+        assert_eq!(clean("\u{feff}a\r\n\r\nb c\r\nd\r\n\n"), "a\n\nb c\nd");
+    }
+
+    #[test]
+    fn load_applies_clean() {
+        let path = std::env::temp_dir().join("aoc2026_load_clean_test.txt");
+        std::fs::write(&path, "a b\r\nc d\r\n\r\ne f\r\n").unwrap();
+        let text = load(&path).unwrap();
+        std::fs::remove_file(&path).ok();
+        assert_eq!(text, "a b\nc d\n\ne f");
+        assert_eq!(blocks(&text), vec!["a b\nc d", "e f"]);
+    }
+
+    #[test]
+    fn load_optional_missing_is_none() {
+        assert_eq!(load_optional(Path::new("/nonexistent/day99.txt")), Ok(None));
+    }
+
+    #[test]
+    fn load_optional_other_errors_are_reported() {
+        let err = load_optional(&std::env::temp_dir()).unwrap_err();
+        assert!(err.contains("could not read"), "{err}");
+    }
+
+    #[test]
+    fn example_path_points_at_day_folder() {
+        assert!(example_path(4).ends_with("src/days/day04/example.txt"));
     }
 
     #[test]

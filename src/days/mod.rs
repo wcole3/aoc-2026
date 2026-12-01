@@ -94,7 +94,8 @@ mod tests {
 
     #[cfg(feature = "viz")]
     #[test]
-    fn viz_none_until_written() {
-        assert!(viz(1).is_none());
+    fn viz_rejects_out_of_range() {
+        assert!(viz(0).is_none());
+        assert!(viz(13).is_none());
     }
 }

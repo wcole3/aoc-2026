@@ -107,11 +107,20 @@ fn run(cmd: Command) -> Result<(), String> {
         Command::Help => println!("{USAGE}"),
         Command::Run { day, part, example } => run_day(day, part, &load(day, example)?),
         Command::All { example } => {
+            let mut failed = 0;
             for day in 1..=days::DAY_COUNT {
-                match load(day, example) {
-                    Ok(input) => run_day(day, None, &input),
-                    Err(_) => println!("Day {day:02}: no input"),
+                let path = if example { utils::example_path(day) } else { utils::input_path(day) };
+                match utils::load_optional(&path) {
+                    Ok(Some(input)) => run_day(day, None, &input),
+                    Ok(None) => println!("Day {day:02}: no input"),
+                    Err(e) => {
+                        eprintln!("Day {day:02}: error: {e}");
+                        failed += 1;
+                    }
                 }
+            }
+            if failed > 0 {
+                return Err(format!("{failed} day(s) could not load input"));
             }
         }
         Command::Viz { day } => render_viz(day)?,
