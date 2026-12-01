@@ -4,3 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+gif = { version = "0.14.2", optional = true }
+
+[features]
+# Opt-in GIF rendering: cargo run --release --features viz -- viz <day>
+viz = ["dep:gif"]

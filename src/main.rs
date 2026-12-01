@@ -87,6 +87,21 @@ fn run_day(day: u8, part: Option<u8>, input: &str) {
     }
 }
 
+#[cfg(feature = "viz")]
+fn render_viz(day: u8) -> Result<(), String> {
+    let render = days::viz(day).ok_or(format!("day {day:02} has no viz.rs yet"))?;
+    let input = utils::read_input(day)?;
+    let out = utils::day_dir(day).join("viz.gif");
+    render(&input, &out)?;
+    println!("wrote {}", out.display());
+    Ok(())
+}
+
+#[cfg(not(feature = "viz"))]
+fn render_viz(day: u8) -> Result<(), String> {
+    Err(format!("viz needs: cargo run --release --features viz -- viz {day}"))
+}
+
 fn run(cmd: Command) -> Result<(), String> {
     match cmd {
         Command::Help => println!("{USAGE}"),
@@ -99,9 +114,7 @@ fn run(cmd: Command) -> Result<(), String> {
                 }
             }
         }
-        Command::Viz { .. } => {
-            return Err("viz needs: cargo run --release --features viz -- viz <day>".into());
-        }
+        Command::Viz { day } => render_viz(day)?,
     }
     Ok(())
 }

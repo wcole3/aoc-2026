@@ -30,6 +30,29 @@ macro_rules! register_days {
     };
 }
 
+/// GIF encoder for `viz.rs` files: `use crate::days::gif;`
+#[cfg(feature = "viz")]
+#[allow(unused_imports)] // used once a day has a viz.rs
+pub use gif;
+
+/// Renders a GIF of a day's real input to the given path.
+#[cfg(feature = "viz")]
+pub type Render = fn(&str, &std::path::Path) -> Result<(), String>;
+
+/// Visualizations, looked up by day. `None` until a day has one.
+///
+/// To add one for day NN:
+/// 1. Write `src/days/dayNN/viz.rs` with
+///    `pub fn render(input: &str, out: &Path) -> Result<(), String>`.
+/// 2. Declare it in `src/days/dayNN/mod.rs`: `#[cfg(feature = "viz")] pub mod viz;`
+/// 3. Add an arm below, e.g. `3 => Some(day03::viz::render),`
+#[cfg(feature = "viz")]
+pub fn viz(day: u8) -> Option<Render> {
+    match day {
+        _ => None,
+    }
+}
+
 register_days! {
     1 => day01,
     2 => day02,
@@ -67,5 +90,11 @@ mod tests {
         let d = get(1).unwrap();
         assert_eq!((d.part1)(""), "not solved");
         assert_eq!((d.part2)(""), "not solved");
+    }
+
+    #[cfg(feature = "viz")]
+    #[test]
+    fn viz_none_until_written() {
+        assert!(viz(1).is_none());
     }
 }
