@@ -1,10 +1,10 @@
-# Day 2: <title>
+# Day 2: Matrix cost walk
 
 [Puzzle](https://adventofcode.com/2026/day/2)
 
 ## Approach
 
-_Notes on the solution._
+Create a cost matrix for each step in the input sequence and accumulate cost as you walk. Part two is a sort to get max cost.
 
 ## Visualization
 
