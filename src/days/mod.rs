@@ -50,6 +50,7 @@ pub type Render = fn(&str, &std::path::Path) -> Result<(), String>;
 pub fn viz(day: u8) -> Option<Render> {
     match day {
         1 => Some(day01::viz::render),
+        2 => Some(day02::viz::render),
         _ => None,
     }
 }
@@ -88,7 +89,7 @@ mod tests {
 
     #[test]
     fn stubs_report_not_solved() {
-        let d = get(1).unwrap();
+        let d = get(12).unwrap();
         assert_eq!((d.part1)(""), "not solved");
         assert_eq!((d.part2)(""), "not solved");
     }

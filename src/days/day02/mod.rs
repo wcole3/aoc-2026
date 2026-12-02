@@ -1,5 +1,8 @@
 //! Day 2: traverse a matrix
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 // precalculated cost matrix, probably a clever way to generate it
 const COSTS: [[i32; 6]; 6] = [
     [6,5,4,3,2,1],
