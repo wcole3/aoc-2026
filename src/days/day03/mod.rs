@@ -11,6 +11,9 @@
 //!
 //! Has 1 square with hashes on all four corners.
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 const TREE: char = '#';
 
 
