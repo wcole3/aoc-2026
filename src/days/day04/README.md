@@ -1,10 +1,10 @@
-# Day 4: <title>
+# Day 4: Minimum repeating sequence
 
 [Puzzle](https://adventofcode.com/2026/day/4)
 
 ## Approach
 
-_Notes on the solution._
+Looping over strings to find the smallest repeating segment subject to some wildcard and period spillover
 
 ## Visualization
 
