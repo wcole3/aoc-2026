@@ -1,5 +1,8 @@
 //! Day 4: min repeating period
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 const WILD: char = '?';
 
 fn find_min_repeating_sequence(s: &str) -> usize {
