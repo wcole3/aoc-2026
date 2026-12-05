@@ -15,6 +15,9 @@
 //! [oct] - octal operation, converts the current buffer to its octal representation.
 //! [bksp] - removes the last digit from the current buffer. If this removes the only digit, the buffer becomes 0.
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 
 fn apply_action(buffer: &mut u64, action: &str) {
     if action.starts_with('[') && action.ends_with(']') {
