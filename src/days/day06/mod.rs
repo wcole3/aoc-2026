@@ -2,6 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 fn load_adj_list(_input: &str) -> HashMap<u32, Vec<u32>> {
     let mut adj_list = HashMap::new();
     for line in _input.lines() {
