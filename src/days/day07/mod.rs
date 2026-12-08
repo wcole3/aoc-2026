@@ -3,6 +3,9 @@
 use std::collections::{BTreeMap, HashMap};
 use crate::utils;
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 /// Exact fraction, always reduced with a positive denominator.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Frac {
@@ -119,45 +122,49 @@ fn point(s: &str) -> [i128; 2] {
 /// name, or `None` if the equations contradict each other.
 fn solve(rows: Vec<Row>) -> Option<HashMap<usize, Row>> {
     let mut pivots: HashMap<usize, Row> = HashMap::new();
-
-    for mut row in rows {
-        // remove every column that already has a pivot
-        while let Some(&col) = row.coef.keys().find(|k| pivots.contains_key(k)) {
-            let f = row.coef[&col];
-            let pivot = pivots[&col].clone();
-            subtract(&mut row, f, &pivot);
+    for row in rows {
+        if !eliminate(&mut pivots, row) {
+            return None;
         }
-
-        if row.coef.is_empty() {
-            if !row.rhs[0].is_zero() || !row.rhs[1].is_zero() {
-                return None;
-            }
-            continue;
-        }
-
-        // make this row's first column the new pivot with coefficient 1
-        let col = *row.coef.keys().next().expect("row is not empty");
-        let f = row.coef[&col];
-        for v in row.coef.values_mut() {
-            *v = v.div(f);
-        }
-        row.rhs = [row.rhs[0].div(f), row.rhs[1].div(f)];
-
-        // clear the new pivot column from the older pivot rows
-        let older: Vec<usize> = pivots
-            .iter()
-            .filter(|(_, r)| r.coef.contains_key(&col))
-            .map(|(&c, _)| c)
-            .collect();
-        for c in older {
-            let g = pivots[&c].coef[&col];
-            let mut r = pivots.remove(&c).expect("pivot exists");
-            subtract(&mut r, g, &row);
-            pivots.insert(c, r);
-        }
-        pivots.insert(col, row);
     }
     Some(pivots)
+}
+
+/// Fold one more equation into the solved `pivots`. Returns `false` if it contradicts them.
+fn eliminate(pivots: &mut HashMap<usize, Row>, mut row: Row) -> bool {
+    // remove every column that already has a pivot
+    while let Some(&col) = row.coef.keys().find(|k| pivots.contains_key(k)) {
+        let f = row.coef[&col];
+        let pivot = pivots[&col].clone();
+        subtract(&mut row, f, &pivot);
+    }
+
+    if row.coef.is_empty() {
+        return row.rhs[0].is_zero() && row.rhs[1].is_zero();
+    }
+
+    // make this row's first column the new pivot with coefficient 1
+    let col = *row.coef.keys().next().expect("row is not empty");
+    let f = row.coef[&col];
+    for v in row.coef.values_mut() {
+        *v = v.div(f);
+    }
+    row.rhs = [row.rhs[0].div(f), row.rhs[1].div(f)];
+
+    // clear the new pivot column from the older pivot rows
+    let older: Vec<usize> = pivots
+        .iter()
+        .filter(|(_, r)| r.coef.contains_key(&col))
+        .map(|(&c, _)| c)
+        .collect();
+    for c in older {
+        let g = pivots[&c].coef[&col];
+        let mut r = pivots.remove(&c).expect("pivot exists");
+        subtract(&mut r, g, &row);
+        pivots.insert(c, r);
+    }
+    pivots.insert(col, row);
+    true
 }
 
 /// Integer position of a name, if the solved system pins it down.
