@@ -1,10 +1,10 @@
-# Day 7: <title>
+# Day 7: system of equations apparently
 
 [Puzzle](https://adventofcode.com/2026/day/7)
 
 ## Approach
 
-_Notes on the solution._
+Got part 1, felt clever. no clue on part 2 after thinking about it for a day; knew it involved transitively solving through non-"is at"s; ai solved it in about 10 seconds
 
 ## Visualization
 

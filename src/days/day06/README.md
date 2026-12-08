@@ -1,10 +1,10 @@
-# Day 6: <title>
+# Day 6: theres always some folding
 
 [Puzzle](https://adventofcode.com/2026/day/6)
 
 ## Approach
 
-_Notes on the solution._
+todo to tired
 
 ## Visualization
 

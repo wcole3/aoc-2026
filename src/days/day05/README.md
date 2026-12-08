@@ -1,10 +1,10 @@
-# Day 5: <title>
+# Day 5: Microwave
 
 [Puzzle](https://adventofcode.com/2026/day/5)
 
 ## Approach
 
-_Notes on the solution._
+todo too tired
 
 ## Visualization
 

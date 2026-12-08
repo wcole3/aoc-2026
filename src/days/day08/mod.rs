@@ -9,6 +9,12 @@
 //! We repeat until we have at least start + length characters
 //! then the pw is at start with the given length
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
+/// How much further on part 2's password starts.
+const PART2_SHIFT: usize = 100_000_000_000_000;
+
 struct Input {
     seed: String,
     start: usize,
@@ -87,7 +93,7 @@ pub fn part1(_input: &str) -> impl std::fmt::Display {
 
 pub fn part2(_input: &str) -> impl std::fmt::Display {
     let mut input = parse_input(_input);
-    input.start += 100_000_000_000_000;
+    input.start += PART2_SHIFT;
     gen_password_lazy(input)
 }
 
