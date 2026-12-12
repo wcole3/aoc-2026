@@ -9,6 +9,9 @@
 //! Part 2: every trace must form one closed loop. Guess a shape for an
 //! undecided tile, propagate, and backtrack on conflict or a short loop.
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 use std::collections::{HashSet, VecDeque};
 use crate::utils;
 
