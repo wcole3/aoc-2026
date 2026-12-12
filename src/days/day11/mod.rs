@@ -11,6 +11,9 @@
 //! threshold. The answer is the number of integers left in the set after
 //! undoing the first line, since the start value is the location ID itself.
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 #[derive(Clone, Copy)]
 enum Op {
     /// `acc = acc + x`
