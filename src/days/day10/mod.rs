@@ -12,6 +12,9 @@
 //! sequence alone. Search over the joint positions with A*, using the largest
 //! per-robot BFS distance to its shelter as an admissible heuristic.
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 

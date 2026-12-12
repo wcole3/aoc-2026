@@ -58,6 +58,7 @@ pub fn viz(day: u8) -> Option<Render> {
         7 => Some(day07::viz::render),
         8 => Some(day08::viz::render),
         9 => Some(day09::viz::render),
+        10 => Some(day10::viz::render),
         _ => None,
     }
 }
