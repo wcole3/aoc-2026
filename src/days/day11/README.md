@@ -4,7 +4,7 @@
 
 ## Approach
 
-_Notes on the solution._
+If only part two were as simple as part 1
 
 ## Visualization
 

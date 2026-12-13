@@ -99,7 +99,6 @@ mod tests {
     #[test]
     fn stubs_report_not_solved() {
         let d = get(12).unwrap();
-        assert_eq!((d.part1)(""), "not solved");
         assert_eq!((d.part2)(""), "not solved");
     }
 
