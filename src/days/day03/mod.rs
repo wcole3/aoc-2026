@@ -14,14 +14,15 @@
 #[cfg(feature = "viz")]
 pub mod viz;
 
+use crate::utils;
+
 const TREE: char = '#';
 
-
-pub fn part1(_input: &str) -> impl std::fmt::Display {
-    // we could try scaning over the possible square sizes
+pub fn part1(input: &str) -> impl std::fmt::Display {
+    // we could try scanning over the possible square sizes
     // the minimum square size is 2x2 and the max is nxn
     // where n is the size of the grid
-    let grid: Vec<Vec<char>> = _input.lines().map(|line| line.chars().collect()).collect();
+    let grid = utils::grid(input);
     let n = grid.len();
     let mut count = 0;
     // walk until we find a square
@@ -31,13 +32,13 @@ pub fn part1(_input: &str) -> impl std::fmt::Display {
                 // check for possible squares with this as the top-left corner
                 // we only need to walk from 2 to n - max(i, j) for the square size
                 for size in 2..=n - std::cmp::max(i, j) {
-                    if i + size - 1 < n && j + size - 1 < n {
-                        if grid[i][j + size - 1] == TREE
-                            && grid[i + size - 1][j] == TREE
-                            && grid[i + size - 1][j + size - 1] == TREE
-                        {
-                            count += 1;
-                        }
+                    if i + size - 1 < n
+                        && j + size - 1 < n
+                        && grid[i][j + size - 1] == TREE
+                        && grid[i + size - 1][j] == TREE
+                        && grid[i + size - 1][j + size - 1] == TREE
+                    {
+                        count += 1;
                     }
                 }
             }
@@ -46,10 +47,10 @@ pub fn part1(_input: &str) -> impl std::fmt::Display {
     count
 }
 
-pub fn part2(_input: &str) -> impl std::fmt::Display {
+pub fn part2(input: &str) -> impl std::fmt::Display {
     // same but allow 'rotated' squares as well
     // the concept of a rotation is a vector
-    let grid: Vec<Vec<char>> = _input.lines().map(|line| line.chars().collect()).collect();
+    let grid = utils::grid(input);
     let n = grid.len();
     let mut count = 0;
     // walk until we find a square
@@ -61,25 +62,29 @@ pub fn part2(_input: &str) -> impl std::fmt::Display {
                 // this is bound by how close we are to the bottom right corner
                 let max_vector = n - std::cmp::max(i, j);
                 for dx in 1..max_vector {
-                    for dy in 0..n-j { // tricky bounds
+                    for dy in 0..n - j {
+                        // tricky bounds
                         let x2 = i + dx;
                         let y2 = j + dy;
                         if x2 < n && y2 < n && grid[x2][y2] == TREE {
                             // check the other two corners of the rotated square
                             // these need to be signed
-                            let Some(x3) = i.checked_sub(dy) else {continue};
-                            let Some(x4) = (i + dx).checked_sub(dy) else {continue};
+                            let Some(x3) = i.checked_sub(dy) else { continue };
+                            let Some(x4) = (i + dx).checked_sub(dy) else { continue };
                             let y3 = j + dx;
                             let y4 = j + dy + dx;
-                            if x3 < n && y3 < n && x4 < n && y4 < n {
-                                if grid[x3][y3] == TREE && grid[x4][y4] == TREE {
-                                    count += 1;
-                                }
+                            if x3 < n
+                                && y3 < n
+                                && x4 < n
+                                && y4 < n
+                                && grid[x3][y3] == TREE
+                                && grid[x4][y4] == TREE
+                            {
+                                count += 1;
                             }
                         }
                     }
                 }
-
             }
         }
     }

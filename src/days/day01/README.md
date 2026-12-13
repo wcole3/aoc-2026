@@ -4,7 +4,7 @@
 
 ## Approach
 
-Setup a counter map to record occurences as the list is wlaked. Could be more efficent to stream the data in instead of loading and then parsing.  Could also real time reorder the elements as they get counted
+Setup a counter map to record occurrences as the list is walked. Could be more efficient to stream the data in instead of loading and then parsing.  Could also real time reorder the elements as they get counted
 
 ## Visualization
 

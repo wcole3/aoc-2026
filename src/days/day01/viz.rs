@@ -5,10 +5,9 @@
 //! (part 1) and the three least common turn red (part 2).
 
 use std::collections::BTreeMap;
-use std::fs::File;
 use std::path::Path;
 
-use crate::days::gif::{DisposalMethod, Encoder, Frame, Repeat};
+use crate::draw::{Screen, Writer};
 use crate::utils;
 
 const BG: u8 = 0;
@@ -67,10 +66,7 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
     let bottom: Vec<usize> = by_count.iter().take(3).map(|&(k, _)| slot(k)).collect();
 
     let canvas = Canvas::new(keys.len(), max_count);
-    let file = File::create(out).map_err(|e| format!("could not create {}: {e}", out.display()))?;
-    let mut enc = Encoder::new(file, canvas.w as u16, canvas.h as u16, &PALETTE)
-        .map_err(|e| e.to_string())?;
-    enc.set_repeat(Repeat::Infinite).map_err(|e| e.to_string())?;
+    let mut enc = Writer::new(out, canvas.screen(), &PALETTE, None)?;
 
     // Reading phase.
     let mut counts = vec![0usize; keys.len()];
@@ -89,18 +85,14 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
         canvas.bars(&mut px, &counts, |i| if flashed.contains(&i) { FLASH } else { BAR });
         canvas.progress(&mut px, read, values.len());
         canvas.text(&mut px, MARGIN, &format!("{read}/{}", values.len()), TEXT);
-        write(&mut enc, &canvas, px, 4)?;
+        enc.write(px, 4)?;
     }
 
     // Result phase: reveal part 1, then part 2, then hold.
     let p1 = format!("P1 {}", super::part1(input));
     let p2 = format!("P2 {}", super::part2(input));
     let p2_x = MARGIN + (p1.len() + 2) * canvas.char_w();
-    let stages: [(&[usize], &[usize], u16); 3] = [
-        (&[], &[], 80),
-        (&top, &[], 120),
-        (&top, &bottom, 400),
-    ];
+    let stages: [(&[usize], &[usize], u16); 3] = [(&[], &[], 80), (&top, &[], 120), (&top, &bottom, 400)];
     for (hi_top, hi_bottom, delay) in stages {
         let mut px = canvas.blank();
         canvas.bars(&mut px, &counts, |i| {
@@ -125,16 +117,9 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
         if !hi_bottom.is_empty() {
             canvas.text(&mut px, p2_x, &p2, BOTTOM);
         }
-        write(&mut enc, &canvas, px, delay)?;
+        enc.write(px, delay)?;
     }
     Ok(())
-}
-
-fn write(enc: &mut Encoder<File>, c: &Canvas, px: Vec<u8>, delay: u16) -> Result<(), String> {
-    let mut frame = Frame::from_indexed_pixels(c.w as u16, c.h as u16, px, None);
-    frame.delay = delay;
-    frame.dispose = DisposalMethod::Keep;
-    enc.write_frame(&frame).map_err(|e| e.to_string())
 }
 
 /// Layout and drawing for one frame.
@@ -155,14 +140,7 @@ impl Canvas {
         let w = (plot_w + 2 * MARGIN).max(420);
         let unit = (PLOT_H / max_count).max(1);
         let base = HEADER + MARKER_H + 4 + unit * max_count;
-        Canvas {
-            w,
-            h: base + FOOTER,
-            bar_w,
-            unit,
-            plot_left: (w - plot_w) / 2,
-            base,
-        }
+        Canvas { w, h: base + FOOTER, bar_w, unit, plot_left: (w - plot_w) / 2, base }
     }
 
     fn blank(&self) -> Vec<u8> {
@@ -176,12 +154,12 @@ impl Canvas {
         px
     }
 
+    fn screen(&self) -> Screen {
+        Screen { w: self.w, h: self.h }
+    }
+
     fn rect(&self, px: &mut [u8], x: usize, y: usize, w: usize, h: usize, color: u8) {
-        for row in y..(y + h).min(self.h) {
-            let start = row * self.w + x.min(self.w);
-            let end = row * self.w + (x + w).min(self.w);
-            px[start..end].fill(color);
-        }
+        self.screen().rect(px, x, y, w, h, color);
     }
 
     fn bars(&self, px: &mut [u8], counts: &[usize], color: impl Fn(usize) -> u8) {
@@ -224,39 +202,7 @@ impl Canvas {
 
     /// Draw `s` with the 3x5 font at the top of the frame.
     fn text(&self, px: &mut [u8], x: usize, s: &str, color: u8) {
-        let y = (HEADER - 5 * FONT_SCALE) / 2;
-        for (n, ch) in s.chars().enumerate() {
-            let rows = glyph(ch);
-            for (r, bits) in rows.iter().enumerate() {
-                for c in 0..3 {
-                    if bits & (0b100 >> c) != 0 {
-                        let gx = x + n * self.char_w() + c * FONT_SCALE;
-                        let gy = y + r * FONT_SCALE;
-                        self.rect(px, gx, gy, FONT_SCALE, FONT_SCALE, color);
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// 3x5 bitmap glyphs, one row per entry, high bit on the left.
-fn glyph(ch: char) -> [u8; 5] {
-    match ch {
-        '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        '1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        '2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        '3' => [0b111, 0b001, 0b111, 0b001, 0b111],
-        '4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        '5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        '6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        '7' => [0b111, 0b001, 0b010, 0b010, 0b010],
-        '8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        'P' => [0b111, 0b101, 0b111, 0b100, 0b100],
-        '/' => [0b001, 0b001, 0b010, 0b100, 0b100],
-        '-' => [0b000, 0b000, 0b111, 0b000, 0b000],
-        _ => [0; 5],
+        self.screen().text(px, x, (HEADER - 5 * FONT_SCALE) / 2, s, color, FONT_SCALE);
     }
 }
 

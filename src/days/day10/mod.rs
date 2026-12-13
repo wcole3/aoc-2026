@@ -18,6 +18,8 @@ pub mod viz;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 
+use crate::utils;
+
 const INF: u64 = u64::MAX / 4;
 const DIRS: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
 
@@ -29,12 +31,7 @@ fn distances(grid: &[Vec<u8>], start: (usize, usize)) -> Vec<Vec<Option<u64>>> {
     queue.push_back(start);
     while let Some((r, c)) = queue.pop_front() {
         let d = dist[r][c].unwrap_or(0);
-        let neighbors = [
-            (r.wrapping_sub(1), c),
-            (r + 1, c),
-            (r, c.wrapping_sub(1)),
-            (r, c + 1),
-        ];
+        let neighbors = [(r.wrapping_sub(1), c), (r + 1, c), (r, c.wrapping_sub(1)), (r, c + 1)];
         for (nr, nc) in neighbors {
             if nr >= grid.len() || nc >= grid[nr].len() {
                 continue;
@@ -167,21 +164,16 @@ fn broadcast_cost(grid: &[Vec<u8>]) -> Option<u64> {
     let mut walkers: Vec<Walker> = Vec::new();
     let mut shift = 0u32;
     for cells in &areas {
-        let robots: Vec<usize> = (0..cells.len())
-            .filter(|&i| grid[cells[i].0][cells[i].1] == b'@')
-            .collect();
+        let robots: Vec<usize> = (0..cells.len()).filter(|&i| grid[cells[i].0][cells[i].1] == b'@').collect();
         if robots.is_empty() {
             continue;
         }
-        let shelters = (0..cells.len())
-            .filter(|&i| grid[cells[i].0][cells[i].1] == b'S')
-            .count();
+        let shelters = (0..cells.len()).filter(|&i| grid[cells[i].0][cells[i].1] == b'S').count();
         if robots.len() != 1 || shelters != 1 {
             return None;
         }
 
-        let index: HashMap<(usize, usize), usize> =
-            cells.iter().enumerate().map(|(i, &p)| (p, i)).collect();
+        let index: HashMap<(usize, usize), usize> = cells.iter().enumerate().map(|(i, &p)| (p, i)).collect();
         let step: [Vec<u32>; 4] = std::array::from_fn(|d| {
             let (dy, dx) = DIRS[d];
             cells
@@ -208,8 +200,8 @@ fn broadcast_cost(grid: &[Vec<u8>]) -> Option<u64> {
             }
         }
         while let Some(p) = queue.pop_front() {
-            for d in 0..4 {
-                let np = step[d][p] as usize;
+            for moves in &step {
+                let np = moves[p] as usize;
                 if dist[np] == u64::MAX {
                     dist[np] = dist[p] + 1;
                     queue.push_back(np);
@@ -236,18 +228,10 @@ fn broadcast_cost(grid: &[Vec<u8>]) -> Option<u64> {
     }
 
     let pack = |f: &dyn Fn(&Walker) -> u32| -> u128 {
-        walkers
-            .iter()
-            .fold(0u128, |acc, wk| acc | ((f(wk) as u128) << wk.shift))
+        walkers.iter().fold(0u128, |acc, wk| acc | ((f(wk) as u128) << wk.shift))
     };
     let start = pack(&|wk| wk.start);
-    let heuristic = |s: u128| -> u64 {
-        walkers
-            .iter()
-            .map(|wk| wk.dist[wk.pos(s)])
-            .max()
-            .unwrap_or(0)
-    };
+    let heuristic = |s: u128| -> u64 { walkers.iter().map(|wk| wk.dist[wk.pos(s)]).max().unwrap_or(0) };
     let done = |s: u128| walkers.iter().all(|wk| wk.shelter[wk.pos(s)]);
 
     // A*: g = instructions so far, f = g + heuristic. The heuristic is admissible:
@@ -269,7 +253,7 @@ fn broadcast_cost(grid: &[Vec<u8>]) -> Option<u64> {
                 continue;
             }
             let ng = g + 1;
-            if best.get(&next).map_or(true, |&b| ng < b) {
+            if best.get(&next).is_none_or(|&b| ng < b) {
                 best.insert(next, ng);
                 heap.push(Reverse((ng + heuristic(next), ng, next)));
             }
@@ -280,7 +264,7 @@ fn broadcast_cost(grid: &[Vec<u8>]) -> Option<u64> {
 
 pub fn part2(input: &str) -> impl std::fmt::Display {
     let mut product: u64 = 1;
-    for region in input.split("\n\n") {
+    for region in utils::blocks(input) {
         let grid: Vec<Vec<u8>> = region.lines().map(|l| l.as_bytes().to_vec()).collect();
         match broadcast_cost(&grid) {
             Some(cost) => product *= cost,

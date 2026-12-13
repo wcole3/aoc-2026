@@ -12,8 +12,8 @@
 #[cfg(feature = "viz")]
 pub mod viz;
 
-use std::collections::{HashSet, VecDeque};
 use crate::utils;
+use std::collections::{HashSet, VecDeque};
 
 /// Row and column step for up, right, down, left. Side `s` faces `(s + 2) % 4`.
 const STEP: [(isize, isize); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
@@ -68,19 +68,13 @@ impl Board {
         let grid = utils::grid(input);
         let sides = grid
             .iter()
-            .map(|row| {
-                row.iter()
-                    .map(|&t| shape(t).map_or([None; 4], |s| s.map(Some)))
-                    .collect()
-            })
+            .map(|row| row.iter().map(|&t| shape(t).map_or([None; 4], |s| s.map(Some))).collect())
             .collect();
         Board { grid, sides }
     }
 
     fn cells(&self) -> Vec<Cell> {
-        (0..self.grid.len())
-            .flat_map(|r| (0..self.grid[r].len()).map(move |c| (r, c)))
-            .collect()
+        (0..self.grid.len()).flat_map(|r| (0..self.grid[r].len()).map(move |c| (r, c))).collect()
     }
 
     /// Tile next to `(r, c)` on `side`, if it is on the board.
@@ -167,9 +161,9 @@ impl Board {
 
     /// First damaged trace with an unknown side, in reading order.
     fn undecided(&self) -> Option<Cell> {
-        self.cells().into_iter().find(|&(r, c)| {
-            self.grid[r][c] != '#' && self.sides[r][c].iter().any(|s| s.is_none())
-        })
+        self.cells()
+            .into_iter()
+            .find(|&(r, c)| self.grid[r][c] != '#' && self.sides[r][c].iter().any(|s| s.is_none()))
     }
 
     fn is_complete(&self, (r, c): Cell) -> bool {
@@ -221,8 +215,7 @@ impl Board {
         traces.iter().any(|&start| {
             !seen.contains(&start)
                 && self.is_complete(start)
-                && self.loop_len(start, &mut seen, traces.len())
-                    .is_some_and(|len| len < traces.len())
+                && self.loop_len(start, &mut seen, traces.len()).is_some_and(|len| len < traces.len())
         })
     }
 

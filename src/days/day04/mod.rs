@@ -30,11 +30,11 @@ fn find_min_repeating_sequence(s: &str) -> usize {
     n
 }
 
-pub fn part1(_input: &str) -> impl std::fmt::Display {
+pub fn part1(input: &str) -> impl std::fmt::Display {
     // loop over each line and find min repeating sequence
     // add
     let mut total = 0;
-    _input.lines().for_each(|s| {
+    input.lines().for_each(|s| {
         // find min repeating sequence for line s
         let min_period = find_min_repeating_sequence(s);
         total += min_period;
@@ -42,10 +42,10 @@ pub fn part1(_input: &str) -> impl std::fmt::Display {
     total
 }
 
-pub fn part2(_input: &str) -> impl std::fmt::Display {
+pub fn part2(input: &str) -> impl std::fmt::Display {
     // append all lines into a single string
     let mut combined = String::new();
-    _input.lines().for_each(|s| {
+    input.lines().for_each(|s| {
         combined.push_str(s);
     });
     find_min_repeating_sequence(&combined)

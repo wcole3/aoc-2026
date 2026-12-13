@@ -18,10 +18,9 @@
 #[cfg(feature = "viz")]
 pub mod viz;
 
-
 fn apply_action(buffer: &mut u64, action: &str) {
     if action.starts_with('[') && action.ends_with(']') {
-        let inner = &action[1..action.len()-1];
+        let inner = &action[1..action.len() - 1];
         if inner == "oct" {
             *buffer = format!("{:o}", *buffer).parse::<u64>().unwrap_or(0);
         } else if inner == "bksp" {
@@ -32,14 +31,13 @@ fn apply_action(buffer: &mut u64, action: &str) {
                 let replaced = buffer.to_string().replace(parts[0], parts[1]);
                 *buffer = replaced.parse::<u64>().unwrap_or(0);
             }
-        } else if inner.starts_with('*') {
-            let factor = inner[1..].parse::<u64>().unwrap_or(1);
+        } else if let Some(factor) = inner.strip_prefix('*') {
+            let factor = factor.parse::<u64>().unwrap_or(1);
             *buffer *= factor;
-        } else if inner.starts_with('/') {
-            let divisor = inner[1..].parse::<u64>().unwrap_or(1);
-            if divisor != 0 {
-                *buffer /= divisor;
-            }
+        } else if let Some(divisor) = inner.strip_prefix('/') {
+            let divisor = divisor.parse::<u64>().unwrap_or(1);
+            // dividing by zero leaves the buffer alone
+            *buffer = buffer.checked_div(divisor).unwrap_or(*buffer);
         } else {
             let number = inner.parse::<u64>().unwrap_or(0);
             if *buffer == 0 {
@@ -94,15 +92,15 @@ fn solve(input: &str, max_steps: Option<usize>) -> u64 {
     found.iter().sum::<u64>()
 }
 
-pub fn part1(_input: &str) -> impl std::fmt::Display {
-    solve(_input, Some(3))
+pub fn part1(input: &str) -> impl std::fmt::Display {
+    solve(input, Some(3))
 }
 
-pub fn part2(_input: &str) -> impl std::fmt::Display {
+pub fn part2(input: &str) -> impl std::fmt::Display {
     // the modification for part two is to consider all possible combinations of arbitrary length
     // the halting condition is if the buffer display is > 4 digits
     // we're trying to explore the entire tree
-    solve(_input, None)
+    solve(input, None)
 }
 
 #[cfg(test)]

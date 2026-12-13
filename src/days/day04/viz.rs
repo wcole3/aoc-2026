@@ -12,10 +12,9 @@
 //! conflicting slot in gold. At the true period the scan never fails: the grid
 //! fills lap by lap and the chart spike climbs to the full string length.
 
-use std::fs::File;
 use std::path::Path;
 
-use crate::days::gif::{DisposalMethod, Encoder, Frame, Repeat};
+use crate::draw::{Screen, Writer};
 
 use super::WILD;
 
@@ -111,7 +110,7 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
     }
 
     let canvas = Canvas::new();
-    let mut enc = Writer::new(out, &canvas)?;
+    let mut enc = Writer::new(out, canvas.screen(), &PALETTE, Some(CLEAR))?;
     let p1 = part1_scene(&canvas, &mut enc, &lines)?;
     let joined: Vec<char> = lines.concat();
     part2_scene(&canvas, &mut enc, &joined, p1)?;
@@ -383,66 +382,6 @@ impl Grid {
     }
 }
 
-/// GIF writer that stores each frame as a delta: only the box of pixels that
-/// changed since the previous frame, with unchanged pixels left transparent.
-struct Writer {
-    enc: Encoder<File>,
-    w: usize,
-    h: usize,
-    /// What the viewer currently shows. `None` before the first frame.
-    prev: Option<Vec<u8>>,
-}
-
-impl Writer {
-    fn new(out: &Path, c: &Canvas) -> Result<Self, String> {
-        let file = File::create(out).map_err(|e| format!("could not create {}: {e}", out.display()))?;
-        let mut enc =
-            Encoder::new(file, c.w as u16, c.h as u16, &PALETTE).map_err(|e| e.to_string())?;
-        enc.set_repeat(Repeat::Infinite).map_err(|e| e.to_string())?;
-        Ok(Writer { enc, w: c.w, h: c.h, prev: None })
-    }
-
-    fn write(&mut self, px: Vec<u8>, delay: u16) -> Result<(), String> {
-        let mut frame = match &self.prev {
-            None => Frame::from_indexed_pixels(self.w as u16, self.h as u16, px.clone(), None),
-            Some(prev) => self.delta(prev, &px),
-        };
-        frame.delay = delay;
-        frame.dispose = DisposalMethod::Keep;
-        self.enc.write_frame(&frame).map_err(|e| e.to_string())?;
-        self.prev = Some(px);
-        Ok(())
-    }
-
-    fn delta(&self, prev: &[u8], px: &[u8]) -> Frame<'static> {
-        let changed = |i: usize| prev[i] != px[i];
-        let (mut x0, mut y0, mut x1, mut y1) = (self.w, self.h, 0, 0);
-        for y in 0..self.h {
-            for x in 0..self.w {
-                if changed(y * self.w + x) {
-                    (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
-                }
-            }
-        }
-        if x0 > x1 {
-            // Nothing changed: a 1x1 transparent frame still carries the delay.
-            (x0, y0, x1, y1) = (0, 0, 0, 0);
-        }
-        let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
-        let mut sub = Vec::with_capacity(bw * bh);
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let i = y * self.w + x;
-                sub.push(if changed(i) { px[i] } else { CLEAR });
-            }
-        }
-        let mut frame = Frame::from_indexed_pixels(bw as u16, bh as u16, sub, Some(CLEAR));
-        frame.left = x0 as u16;
-        frame.top = y0 as u16;
-        frame
-    }
-}
-
 /// Layout and drawing for one frame.
 struct Canvas {
     w: usize,
@@ -511,13 +450,7 @@ impl Canvas {
     }
 
     /// "P1 n" on the left, "LAP k" in the middle, "P2 m" on the right.
-    fn header(
-        &self,
-        px: &mut [u8],
-        p1: Option<(usize, u8)>,
-        p2: Option<(usize, u8)>,
-        lap: Option<usize>,
-    ) {
+    fn header(&self, px: &mut [u8], p1: Option<(usize, u8)>, p2: Option<(usize, u8)>, lap: Option<usize>) {
         let y = (HEADER - 5 * BIG) / 2;
         let cw = 4 * BIG;
         let (n1, c1) = p1.unwrap_or((0, MUTED));
@@ -539,48 +472,17 @@ impl Canvas {
         }
     }
 
+    fn screen(&self) -> Screen {
+        Screen { w: self.w, h: self.h }
+    }
+
     fn rect(&self, px: &mut [u8], x: usize, y: usize, w: usize, h: usize, color: u8) {
-        for row in y..(y + h).min(self.h) {
-            let start = row * self.w + x.min(self.w);
-            let end = row * self.w + (x + w).min(self.w);
-            px[start..end].fill(color);
-        }
+        self.screen().rect(px, x, y, w, h, color);
     }
 
     /// Draw `s` with the 3x5 font at `scale`, top-left at (`x`, `y`).
     fn text(&self, px: &mut [u8], x: usize, y: usize, s: &str, color: u8, scale: usize) {
-        let char_w = 4 * scale;
-        for (n, ch) in s.chars().enumerate() {
-            for (r, bits) in glyph(ch).iter().enumerate() {
-                for c in 0..3 {
-                    if bits & (0b100 >> c) != 0 {
-                        let gx = x + n * char_w + c * scale;
-                        let gy = y + r * scale;
-                        self.rect(px, gx, gy, scale, scale, color);
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// 3x5 bitmap glyphs, one row per entry, high bit on the left.
-fn glyph(ch: char) -> [u8; 5] {
-    match ch {
-        '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        '1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        '2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        '3' => [0b111, 0b001, 0b111, 0b001, 0b111],
-        '4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        '5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        '6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        '7' => [0b111, 0b001, 0b010, 0b010, 0b010],
-        '8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        'A' => [0b010, 0b101, 0b111, 0b101, 0b101],
-        'L' => [0b100, 0b100, 0b100, 0b100, 0b111],
-        'P' => [0b111, 0b101, 0b111, 0b100, 0b100],
-        _ => [0; 5],
+        self.screen().text(px, x, y, s, color, scale);
     }
 }
 

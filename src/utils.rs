@@ -1,5 +1,4 @@
 //! Shared helpers for loading and parsing puzzle input.
-#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 
@@ -36,10 +35,7 @@ pub fn read_example(day: u8) -> Result<String, String> {
 /// Normalize raw input: drop a UTF-8 BOM, turn CRLF into LF, trim trailing newlines.
 /// Day tests run `include_str!` examples through this so they match `-e`.
 pub fn clean(raw: &str) -> String {
-    raw.trim_start_matches('\u{feff}')
-        .replace("\r\n", "\n")
-        .trim_end_matches('\n')
-        .to_string()
+    raw.trim_start_matches('\u{feff}').replace("\r\n", "\n").trim_end_matches('\n').to_string()
 }
 
 /// Read a file and [`clean`] it.
@@ -65,30 +61,6 @@ pub fn lines(input: &str) -> Vec<&str> {
 /// Character grid, indexed `grid[row][col]`.
 pub fn grid(input: &str) -> Vec<Vec<char>> {
     input.lines().map(|l| l.chars().collect()).collect()
-}
-
-/// Every integer in `s`. A `-` counts as a sign only when it is followed by a
-/// digit and not preceded by one, so `"3-4"` gives `[3, 4]` and `"x=-5"` gives `[-5]`.
-pub fn ints(s: &str) -> Vec<i64> {
-    let b = s.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < b.len() {
-        let neg = b[i] == b'-'
-            && b.get(i + 1).is_some_and(u8::is_ascii_digit)
-            && (i == 0 || !b[i - 1].is_ascii_digit());
-        if neg || b[i].is_ascii_digit() {
-            let start = i;
-            i += 1;
-            while i < b.len() && b[i].is_ascii_digit() {
-                i += 1;
-            }
-            out.push(s[start..i].parse().expect("digits parse as i64"));
-        } else {
-            i += 1;
-        }
-    }
-    out
 }
 
 /// Groups of lines separated by blank lines.
@@ -185,14 +157,6 @@ mod tests {
     #[test]
     fn grid_strips_cr() {
         assert_eq!(grid("ab\r\ncd"), vec![vec!['a', 'b'], vec!['c', 'd']]);
-    }
-
-    #[test]
-    fn ints_handles_signs_and_ranges() {
-        assert_eq!(ints("x=-5, y=12"), vec![-5, 12]);
-        assert_eq!(ints("3-4"), vec![3, 4]);
-        assert_eq!(ints("move 10 from -2 to 7"), vec![10, -2, 7]);
-        assert_eq!(ints("no numbers"), Vec::<i64>::new());
     }
 
     #[test]

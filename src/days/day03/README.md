@@ -4,7 +4,7 @@
 
 ## Approach
 
-Goal is to search through a grid to find valid squares. Part was interesting as it introducecd rotations. Needed some brainstorming to land on using vectors to find the valid squares, though im not sure its very efficient.
+Goal is to search through a grid to find valid squares. Part was interesting as it introduced rotations. Needed some brainstorming to land on using vectors to find the valid squares, though I'm not sure its very efficient.
 
 ## Visualization
 

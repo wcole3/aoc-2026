@@ -54,9 +54,7 @@ fn parse_line(line: &str) -> Instr {
         None => (line, None),
     };
 
-    let rhs = body
-        .strip_prefix("acc = ")
-        .unwrap_or_else(|| panic!("bad instruction: {line}"));
+    let rhs = body.strip_prefix("acc = ").unwrap_or_else(|| panic!("bad instruction: {line}"));
     let op = if let Some(x) = rhs.strip_prefix("acc + ") {
         Op::Add(x.parse().unwrap_or_else(|_| panic!("bad number: {line}")))
     } else if let Some(x) = rhs.strip_suffix(" - acc") {
@@ -101,11 +99,11 @@ fn normalize(mut v: Vec<Iv>) -> Vec<Iv> {
     v.sort();
     let mut out: Vec<Iv> = Vec::new();
     for (lo, hi) in v {
-        if let Some(last) = out.last_mut() {
-            if lo <= last.1 + 1 {
-                last.1 = last.1.max(hi);
-                continue;
-            }
+        if let Some(last) = out.last_mut()
+            && lo <= last.1 + 1
+        {
+            last.1 = last.1.max(hi);
+            continue;
         }
         out.push((lo, hi));
     }
@@ -128,10 +126,7 @@ fn pre_image(s: &[Iv], op: Op) -> Vec<Iv> {
         // v + c in s  =>  v in s - c
         Op::Add(c) => s.iter().map(|&(a, b)| (a - c as i128, b - c as i128)).collect(),
         // c - v in s  =>  v in c - s
-        Op::SubFrom(c) => s
-            .iter()
-            .map(|&(a, b)| (c as i128 - b, c as i128 - a))
-            .collect(),
+        Op::SubFrom(c) => s.iter().map(|&(a, b)| (c as i128 - b, c as i128 - a)).collect(),
     }
 }
 
@@ -153,11 +148,8 @@ fn pre_set(s: &[Iv], instr: &Instr) -> Vec<Iv> {
 }
 
 pub fn part2(input: &str) -> impl std::fmt::Display {
-    let instrs: Vec<Instr> = input
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| parse_line(l.trim()))
-        .collect();
+    let instrs: Vec<Instr> =
+        input.lines().filter(|l| !l.trim().is_empty()).map(|l| parse_line(l.trim())).collect();
 
     let mut set: Vec<Iv> = vec![(2026, 2026)];
     for instr in instrs.iter().rev() {

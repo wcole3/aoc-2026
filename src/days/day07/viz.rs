@@ -19,11 +19,10 @@
 //! that places them.
 
 use std::collections::HashMap;
-use std::fs::File;
 use std::ops::Range;
 use std::path::Path;
 
-use crate::days::gif::{DisposalMethod, Encoder, Frame, Repeat};
+use crate::draw::{Screen, Writer, text_w};
 use crate::utils;
 
 use super::{Frac, Row, eliminate, read_constraints};
@@ -46,6 +45,7 @@ const PALETTE_LEN: usize = 16;
 
 const W: usize = 728;
 const H: usize = 416;
+const SCREEN: Screen = Screen { w: W, h: H };
 const MARGIN: usize = 16;
 const HEADER: usize = 40;
 const FOOTER: usize = 20;
@@ -83,7 +83,7 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
     validate(input)?;
     let story = Story::new(input);
     let panels = Panels::new(&story);
-    let mut enc = Writer::new(out)?;
+    let mut enc = Writer::new(out, SCREEN, &palette(), Some(CLEAR))?;
     run(&story, &panels, &mut enc)
 }
 
@@ -94,7 +94,11 @@ fn validate(input: &str) -> Result<(), String> {
         return Err("empty input".into());
     }
     for line in lines {
-        let bad = || format!("bad line {line:?}: expected 'N is at x,y', 'N is between A and B' or 'N is dx,dy from A'");
+        let bad = || {
+            format!(
+                "bad line {line:?}: expected 'N is at x,y', 'N is between A and B' or 'N is dx,dy from A'"
+            )
+        };
         let (name, rest) = line.split_once(" is ").ok_or_else(bad)?;
         let point = |s: &str| -> Result<(), String> {
             let (x, y) = s.split_once(',').ok_or_else(bad)?;
@@ -305,10 +309,7 @@ impl Panel {
     }
 
     fn at(&self, (x, y): (f64, f64)) -> (f64, f64) {
-        (
-            self.origin.0 + (x - self.min.0) * self.scale,
-            self.origin.1 + (y - self.min.1) * self.scale,
-        )
+        (self.origin.0 + (x - self.min.0) * self.scale, self.origin.1 + (y - self.min.1) * self.scale)
     }
 }
 
@@ -495,7 +496,8 @@ fn draw(story: &Story, panels: &Panels, targets: &[Option<usize>], st: &State) -
         let tw = text_w(label, SMALL);
         let x0 = panels.list[i].x;
         let right = cx as usize + 12;
-        let lx = if right + tw < x0 + PANEL { right } else { (cx as usize).saturating_sub(12 + tw).max(x0 + 2) };
+        let lx =
+            if right + tw < x0 + PANEL { right } else { (cx as usize).saturating_sub(12 + tw).max(x0 + 2) };
         let ly = (cy as usize).saturating_sub(5);
         rect(&mut px, lx.saturating_sub(2), ly.saturating_sub(2), tw + 4, 5 * SMALL + 4, BG);
         text(&mut px, lx, ly, label, ACCENT, SMALL);
@@ -641,11 +643,7 @@ fn palette() -> Vec<u8> {
 }
 
 fn rect(px: &mut [u8], x: usize, y: usize, w: usize, h: usize, color: u8) {
-    for row in y..(y + h).min(H) {
-        let start = row * W + x.min(W);
-        let end = row * W + (x + w).min(W);
-        px[start..end].fill(color);
-    }
+    SCREEN.rect(px, x, y, w, h, color);
 }
 
 /// Pixels whose centres lie between radius `r0` and `r1` of (`cx`, `cy`).
@@ -691,130 +689,8 @@ fn line_px(px: &mut [u8], x0: f64, y0: f64, x1: f64, y1: f64, color: u8) {
     }
 }
 
-/// Pixel width of `s` in the 3x5 font at `scale`.
-fn text_w(s: &str, scale: usize) -> usize {
-    (s.chars().count() * 4 * scale).saturating_sub(scale)
-}
-
-/// Draw `s` with the 3x5 font at `scale`, top-left at (`x`, `y`).
 fn text(px: &mut [u8], x: usize, y: usize, s: &str, color: u8, scale: usize) {
-    let char_w = 4 * scale;
-    for (n, ch) in s.chars().enumerate() {
-        for (r, bits) in glyph(ch).iter().enumerate() {
-            for c in 0..3 {
-                if bits & (0b100 >> c) != 0 {
-                    rect(px, x + n * char_w + c * scale, y + r * scale, scale, scale, color);
-                }
-            }
-        }
-    }
-}
-
-/// GIF writer that stores each frame as a delta: only the box of pixels that
-/// changed since the previous frame, with unchanged pixels left transparent.
-struct Writer {
-    enc: Encoder<File>,
-    /// What the viewer currently shows. `None` before the first frame.
-    prev: Option<Vec<u8>>,
-}
-
-impl Writer {
-    fn new(out: &Path) -> Result<Self, String> {
-        let file = File::create(out).map_err(|e| format!("could not create {}: {e}", out.display()))?;
-        let mut enc = Encoder::new(file, W as u16, H as u16, &palette()).map_err(|e| e.to_string())?;
-        enc.set_repeat(Repeat::Infinite).map_err(|e| e.to_string())?;
-        Ok(Writer { enc, prev: None })
-    }
-
-    fn write(&mut self, px: Vec<u8>, delay: u16) -> Result<(), String> {
-        let mut frame = match &self.prev {
-            None => Frame::from_indexed_pixels(W as u16, H as u16, px.clone(), None),
-            Some(prev) => Self::delta(prev, &px),
-        };
-        frame.delay = delay;
-        frame.dispose = DisposalMethod::Keep;
-        self.enc.write_frame(&frame).map_err(|e| e.to_string())?;
-        self.prev = Some(px);
-        Ok(())
-    }
-
-    fn delta(prev: &[u8], px: &[u8]) -> Frame<'static> {
-        let changed = |i: usize| prev[i] != px[i];
-        let (mut x0, mut y0, mut x1, mut y1) = (W, H, 0, 0);
-        for y in 0..H {
-            for x in 0..W {
-                if changed(y * W + x) {
-                    (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
-                }
-            }
-        }
-        if x0 > x1 {
-            // Nothing changed: a 1x1 transparent frame still carries the delay.
-            (x0, y0, x1, y1) = (0, 0, 0, 0);
-        }
-        let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
-        let mut sub = Vec::with_capacity(bw * bh);
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let i = y * W + x;
-                sub.push(if changed(i) { px[i] } else { CLEAR });
-            }
-        }
-        let mut frame = Frame::from_indexed_pixels(bw as u16, bh as u16, sub, Some(CLEAR));
-        frame.left = x0 as u16;
-        frame.top = y0 as u16;
-        frame
-    }
-}
-
-/// 3x5 bitmap glyphs, one row per entry, high bit on the left.
-fn glyph(ch: char) -> [u8; 5] {
-    match ch {
-        '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        '1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        '2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        '3' => [0b111, 0b001, 0b111, 0b001, 0b111],
-        '4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        '5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        '6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        '7' => [0b111, 0b001, 0b010, 0b010, 0b010],
-        '8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        'A' => [0b010, 0b101, 0b111, 0b101, 0b101],
-        'B' => [0b110, 0b101, 0b110, 0b101, 0b110],
-        'C' => [0b011, 0b100, 0b100, 0b100, 0b011],
-        'D' => [0b110, 0b101, 0b101, 0b101, 0b110],
-        'E' => [0b111, 0b100, 0b110, 0b100, 0b111],
-        'F' => [0b111, 0b100, 0b110, 0b100, 0b100],
-        'G' => [0b011, 0b100, 0b101, 0b101, 0b011],
-        'H' => [0b101, 0b101, 0b111, 0b101, 0b101],
-        'I' => [0b111, 0b010, 0b010, 0b010, 0b111],
-        'J' => [0b001, 0b001, 0b001, 0b101, 0b010],
-        'K' => [0b101, 0b101, 0b110, 0b101, 0b101],
-        'L' => [0b100, 0b100, 0b100, 0b100, 0b111],
-        'M' => [0b101, 0b111, 0b111, 0b101, 0b101],
-        'N' => [0b110, 0b101, 0b101, 0b101, 0b101],
-        'O' => [0b010, 0b101, 0b101, 0b101, 0b010],
-        'P' => [0b111, 0b101, 0b111, 0b100, 0b100],
-        'Q' => [0b010, 0b101, 0b101, 0b110, 0b011],
-        'R' => [0b110, 0b101, 0b110, 0b101, 0b101],
-        'S' => [0b011, 0b100, 0b010, 0b001, 0b110],
-        'T' => [0b111, 0b010, 0b010, 0b010, 0b010],
-        'U' => [0b101, 0b101, 0b101, 0b101, 0b111],
-        'V' => [0b101, 0b101, 0b101, 0b101, 0b010],
-        'W' => [0b101, 0b101, 0b111, 0b111, 0b101],
-        'X' => [0b101, 0b101, 0b010, 0b101, 0b101],
-        'Y' => [0b101, 0b101, 0b010, 0b010, 0b010],
-        'Z' => [0b111, 0b001, 0b010, 0b100, 0b111],
-        '/' => [0b001, 0b001, 0b010, 0b100, 0b100],
-        '-' => [0b000, 0b000, 0b111, 0b000, 0b000],
-        '+' => [0b000, 0b010, 0b111, 0b010, 0b000],
-        '=' => [0b000, 0b111, 0b000, 0b111, 0b000],
-        ',' => [0b000, 0b000, 0b000, 0b010, 0b100],
-        ':' => [0b000, 0b010, 0b000, 0b010, 0b000],
-        '?' => [0b111, 0b001, 0b010, 0b000, 0b010],
-        _ => [0; 5],
-    }
+    SCREEN.text(px, x, y, s, color, scale);
 }
 
 #[cfg(test)]

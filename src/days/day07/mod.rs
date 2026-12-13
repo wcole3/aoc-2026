@@ -1,7 +1,7 @@
 //! Day 7: Finding the SHOVEL by solving the location instructions
 
-use std::collections::{BTreeMap, HashMap};
 use crate::utils;
+use std::collections::{BTreeMap, HashMap};
 
 #[cfg(feature = "viz")]
 pub mod viz;
@@ -105,10 +105,7 @@ fn read_constraints(input: &str) -> (HashMap<String, usize>, Vec<Row>) {
             coef.insert(k, nv);
         }
         coef.retain(|_, v: &mut Frac| !v.is_zero());
-        rows.push(Row {
-            coef,
-            rhs: [frac(rhs[0], 1), frac(rhs[1], 1)],
-        });
+        rows.push(Row { coef, rhs: [frac(rhs[0], 1), frac(rhs[1], 1)] });
     }
     (ids, rows)
 }
@@ -152,11 +149,8 @@ fn eliminate(pivots: &mut HashMap<usize, Row>, mut row: Row) -> bool {
     row.rhs = [row.rhs[0].div(f), row.rhs[1].div(f)];
 
     // clear the new pivot column from the older pivot rows
-    let older: Vec<usize> = pivots
-        .iter()
-        .filter(|(_, r)| r.coef.contains_key(&col))
-        .map(|(&c, _)| c)
-        .collect();
+    let older: Vec<usize> =
+        pivots.iter().filter(|(_, r)| r.coef.contains_key(&col)).map(|(&c, _)| c).collect();
     for c in older {
         let g = pivots[&c].coef[&col];
         let mut r = pivots.remove(&c).expect("pivot exists");
@@ -195,12 +189,12 @@ fn find(input: &str, name: &str) -> String {
     }
 }
 
-pub fn part1(_input: &str) -> impl std::fmt::Display {
-    find(_input, "SHOVEL")
+pub fn part1(input: &str) -> impl std::fmt::Display {
+    find(input, "SHOVEL")
 }
 
-pub fn part2(_input: &str) -> impl std::fmt::Display {
-    find(_input, "X")
+pub fn part2(input: &str) -> impl std::fmt::Display {
+    find(input, "X")
 }
 
 #[cfg(test)]
@@ -217,10 +211,9 @@ mod tests {
         assert_eq!(part1(&example()).to_string(), "10185,13797");
     }
 
+    /// The puzzle has no part 2 example. It must still run with `-e`.
     #[test]
-    #[ignore = "fill in expected answer"]
-    // not used for this day
-    fn part2_example() {
-        assert_eq!(part2(&example()).to_string(), "TODO");
+    fn part2_example_has_no_x() {
+        assert_eq!(part2(&example()).to_string(), "X not found");
     }
 }

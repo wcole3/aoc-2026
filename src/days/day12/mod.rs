@@ -27,6 +27,8 @@ pub mod viz;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 
+use crate::utils;
+
 /// Sides of a room, as indices into a [`Ports`] table.
 const NORTH: usize = 0;
 const EAST: usize = 1;
@@ -57,7 +59,7 @@ pub fn part1(input: &str) -> impl std::fmt::Display {
 }
 
 pub fn part2(_input: &str) -> impl std::fmt::Display {
-    "not solved"
+    "no part 2"
 }
 
 /// Fewest steps from the left edge to the right edge after `expansions`
@@ -65,16 +67,11 @@ pub fn part2(_input: &str) -> impl std::fmt::Display {
 fn shortest_crossing(input: &str, expansions: u32) -> u64 {
     let rooms = parse(input);
     // Leaves: each name's mundane room is one block of depth 0.
-    let mut ports: HashMap<char, Ports> = rooms
-        .iter()
-        .map(|(&name, room)| (name, leaf_ports(&room.mundane)))
-        .collect();
+    let mut ports: HashMap<char, Ports> =
+        rooms.iter().map(|(&name, room)| (name, leaf_ports(&room.mundane))).collect();
     // Each pass builds one more level. The root ends up at depth `expansions + 1`.
     for _ in 0..=expansions {
-        ports = rooms
-            .iter()
-            .map(|(&name, room)| (name, compose(&room.recursive, &ports)))
-            .collect();
+        ports = rooms.iter().map(|(&name, room)| (name, compose(&room.recursive, &ports))).collect();
     }
     let root = ports.get(&ROOT).unwrap_or_else(|| panic!("no room {ROOT}"));
     root[WEST][EAST]
@@ -83,16 +80,8 @@ fn shortest_crossing(input: &str, expansions: u32) -> u64 {
 /// Reads `Room "X":` headers, each followed by a recursive grid and a mundane
 /// grid. Blocks are separated by blank lines.
 fn parse(input: &str) -> HashMap<char, Room> {
-    let chunks: Vec<&str> = input
-        .split("\n\n")
-        .map(str::trim)
-        .filter(|c| !c.is_empty())
-        .collect();
-    assert!(
-        chunks.len().is_multiple_of(3),
-        "expected a header, recursive grid and mundane grid per room"
-    );
-    let grid = |s: &str| -> Vec<Vec<char>> { s.lines().map(|l| l.chars().collect()).collect() };
+    let chunks = utils::blocks(input);
+    assert!(chunks.len().is_multiple_of(3), "expected a header, recursive grid and mundane grid per room");
     chunks
         .chunks(3)
         .map(|c| {
@@ -100,10 +89,7 @@ fn parse(input: &str) -> HashMap<char, Room> {
                 .strip_prefix("Room \"")
                 .and_then(|s| s.chars().next())
                 .unwrap_or_else(|| panic!("bad room header: {}", c[0]));
-            let room = Room {
-                recursive: grid(c[1]),
-                mundane: grid(c[2]),
-            };
+            let room = Room { recursive: utils::grid(c[1]), mundane: utils::grid(c[2]) };
             (name, room)
         })
         .collect()
@@ -111,12 +97,7 @@ fn parse(input: &str) -> HashMap<char, Room> {
 
 /// Doorway cells of a `height` x `width` mundane room, indexed by side.
 fn doorways(height: usize, width: usize) -> [(usize, usize); 4] {
-    [
-        (0, width / 2),
-        (height / 2, width - 1),
-        (height - 1, width / 2),
-        (height / 2, 0),
-    ]
+    [(0, width / 2), (height / 2, width - 1), (height - 1, width / 2), (height / 2, 0)]
 }
 
 /// Distances between the doorways of one mundane room, walking inside it only.
@@ -129,15 +110,9 @@ fn leaf_ports(mundane: &[Vec<char>]) -> Ports {
         dist[start.0][start.1] = 0;
         let mut queue = VecDeque::from([start]);
         while let Some((r, c)) = queue.pop_front() {
-            let steps = [
-                (r.wrapping_sub(1), c),
-                (r + 1, c),
-                (r, c.wrapping_sub(1)),
-                (r, c + 1),
-            ];
+            let steps = [(r.wrapping_sub(1), c), (r + 1, c), (r, c.wrapping_sub(1)), (r, c + 1)];
             for (nr, nc) in steps {
-                if nr < height && nc < width && mundane[nr][nc] == '.' && dist[nr][nc] == UNREACHABLE
-                {
+                if nr < height && nc < width && mundane[nr][nc] == '.' && dist[nr][nc] == UNREACHABLE {
                     dist[nr][nc] = dist[r][c] + 1;
                     queue.push_back((nr, nc));
                 }
@@ -181,12 +156,8 @@ fn compose(names: &[Vec<char>], child: &HashMap<char, Ports>) -> Ports {
 
     // The block's doorways sit at the centres of its four edges.
     let mid = n / 2;
-    let door_nodes = [
-        node(0, mid, NORTH),
-        node(mid, n - 1, EAST),
-        node(n - 1, mid, SOUTH),
-        node(mid, 0, WEST),
-    ];
+    let door_nodes =
+        [node(0, mid, NORTH), node(mid, n - 1, EAST), node(n - 1, mid, SOUTH), node(mid, 0, WEST)];
     let mut ports = [[UNREACHABLE; 4]; 4];
     for (from, &src) in door_nodes.iter().enumerate() {
         let dist = dijkstra(&adj, src);
@@ -254,13 +225,8 @@ mod tests {
         // Deploy every name in mundane mode to get the cell map.
         let mut cells: Vec<Vec<char>> = Vec::new();
         for row in &names {
-            for r in 0..root.mundane.len() {
-                cells.push(
-                    row.iter()
-                        .flat_map(|name| rooms[name].mundane[r].iter().copied())
-                        .collect(),
-                );
-            }
+            let cell_row = |r: usize| row.iter().flat_map(move |name| rooms[name].mundane[r].iter().copied());
+            cells.extend((0..root.mundane.len()).map(|r| cell_row(r).collect()));
         }
         let (h, w) = (cells.len(), cells[0].len());
         let mut dist = vec![vec![UNREACHABLE; w]; h];
@@ -275,12 +241,7 @@ mod tests {
             if c == w - 1 {
                 return dist[r][c];
             }
-            let steps = [
-                (r.wrapping_sub(1), c),
-                (r + 1, c),
-                (r, c.wrapping_sub(1)),
-                (r, c + 1),
-            ];
+            let steps = [(r.wrapping_sub(1), c), (r + 1, c), (r, c.wrapping_sub(1)), (r, c + 1)];
             for (nr, nc) in steps {
                 if nr < h && nc < w && cells[nr][nc] == '.' && dist[nr][nc] == UNREACHABLE {
                     dist[nr][nc] = dist[r][c] + 1;
@@ -301,11 +262,5 @@ mod tests {
         for k in 0..=2 {
             assert_eq!(shortest_crossing(&example(), k), brute_force(&example(), k), "expansions {k}");
         }
-    }
-
-    #[test]
-    #[ignore = "no part 2 we are done"]
-    fn part2_example() {
-        assert_eq!(part2(&example()).to_string(), "TODO");
     }
 }

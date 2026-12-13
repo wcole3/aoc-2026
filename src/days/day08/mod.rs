@@ -23,7 +23,7 @@ struct Input {
 
 fn parse_input(input: &str) -> Input {
     let mut lines = input.lines();
-    let seed = lines.next().unwrap().to_string().split("Seed: ").nth(1).unwrap().to_string();
+    let seed = lines.next().unwrap().split("Seed: ").nth(1).unwrap().to_string();
     let start = lines.next().unwrap().split("Password start: ").nth(1).unwrap().parse().unwrap();
     let length = lines.next().unwrap().split("Password length: ").nth(1).unwrap().parse().unwrap();
     Input { seed, start, length }
@@ -85,14 +85,13 @@ fn resolve_char(seed: &[u8], chunks: &[(usize, usize)], mut p: usize) -> u8 {
     }
 }
 
-pub fn part1(_input: &str) -> impl std::fmt::Display {
-    let input = parse_input(_input);
+pub fn part1(input: &str) -> impl std::fmt::Display {
+    let input = parse_input(input);
     gen_password(input)
 }
 
-
-pub fn part2(_input: &str) -> impl std::fmt::Display {
-    let mut input = parse_input(_input);
+pub fn part2(input: &str) -> impl std::fmt::Display {
+    let mut input = parse_input(input);
     input.start += PART2_SHIFT;
     gen_password_lazy(input)
 }
@@ -115,5 +114,4 @@ mod tests {
     fn part2_example() {
         assert_eq!(part2(&example()).to_string(), "edebcaac");
     }
-
 }

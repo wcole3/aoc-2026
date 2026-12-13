@@ -11,11 +11,10 @@
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
-use std::fs::File;
 use std::ops::Range;
 use std::path::Path;
 
-use crate::days::gif::{DisposalMethod, Encoder, Frame, Repeat};
+use crate::draw::{Screen, Writer, text_w};
 
 use super::{DIRS, broadcast_cost, distances, part1, part2};
 
@@ -37,6 +36,7 @@ const PALETTE_LEN: usize = 16;
 
 const W: usize = 728;
 const H: usize = 620;
+const SCREEN: Screen = Screen { w: W, h: H };
 const MARGIN: usize = 16;
 const HEADER: usize = 40;
 const FOOTER: usize = 20;
@@ -83,7 +83,7 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
     let p1 = part1(input).to_string();
     let p2 = part2(input).to_string();
 
-    let mut enc = Writer::new(out)?;
+    let mut enc = Writer::new(out, SCREEN, &palette(), Some(CLEAR))?;
     for at in 0..regions.len() {
         shortest_scene(&regions, at, &p1, &mut enc)?;
     }
@@ -280,7 +280,7 @@ struct Layout {
 impl Layout {
     fn new(grid: &[Vec<u8>]) -> Self {
         let cols = grid[0].len();
-        let mut best = Layout::sized(vec![0..cols], grid.len());
+        let mut best = Layout::sized(std::iter::once(0..cols).collect(), grid.len());
         let cuts: Vec<usize> = (0..cols).filter(|&c| grid.iter().all(|row| row[c] == b'#')).collect();
         if cuts.first() != Some(&0) || cuts.last() != Some(&(cols - 1)) {
             return best;
@@ -349,7 +349,16 @@ fn shortest_scene(regions: &[Region], at: usize, p1: &str, enc: &mut Writer) -> 
             draw_shelter(&mut px, region, robot.path[robot.cost()]);
             draw_robot(&mut px, region, robot.start, TEXT);
         }
-        key(&mut px, &[(TEXT, "ROBOT"), (ACCENT, "SHELTER"), (FLOOD, "REACHED"), (PATH, "SHORTEST PATH"), (CRYSTAL, "CRYSTAL")]);
+        key(
+            &mut px,
+            &[
+                (TEXT, "ROBOT"),
+                (ACCENT, "SHELTER"),
+                (FLOOD, "REACHED"),
+                (PATH, "SHORTEST PATH"),
+                (CRYSTAL, "CRYSTAL"),
+            ],
+        );
         stats(
             &mut px,
             &[
@@ -384,7 +393,13 @@ fn shortest_scene(regions: &[Region], at: usize, p1: &str, enc: &mut Writer) -> 
 }
 
 /// Part 2 for one region: replay the shortest broadcast.
-fn broadcast_scene(regions: &[Region], at: usize, p1: &str, p2: &str, enc: &mut Writer) -> Result<(), String> {
+fn broadcast_scene(
+    regions: &[Region],
+    at: usize,
+    p1: &str,
+    p2: &str,
+    enc: &mut Writer,
+) -> Result<(), String> {
     let region = &regions[at];
     let total = region.moves.len();
     let frame = |caption: &str, n: usize, trail: &HashSet<Cell>| {
@@ -398,10 +413,25 @@ fn broadcast_scene(regions: &[Region], at: usize, p1: &str, p2: &str, enc: &mut 
         let left = region.left(n);
         for (i, &cell) in region.steps[n].iter().enumerate() {
             let blocked = n > 0 && region.steps[n - 1][i] == cell;
-            let color = if left[i] == 0 { ACCENT } else if blocked { BLOCKED } else { TEXT };
+            let color = if left[i] == 0 {
+                ACCENT
+            } else if blocked {
+                BLOCKED
+            } else {
+                TEXT
+            };
             draw_robot(&mut px, region, cell, color);
         }
-        key(&mut px, &[(TEXT, "ROBOT"), (BLOCKED, "BLOCKED"), (ACCENT, "SHELTER"), (TRAIL, "VISITED"), (CRYSTAL, "CRYSTAL")]);
+        key(
+            &mut px,
+            &[
+                (TEXT, "ROBOT"),
+                (BLOCKED, "BLOCKED"),
+                (ACCENT, "SHELTER"),
+                (TRAIL, "VISITED"),
+                (CRYSTAL, "CRYSTAL"),
+            ],
+        );
         let home = left.iter().filter(|&&d| d == 0).count();
         stats(
             &mut px,
@@ -656,135 +686,11 @@ fn palette() -> Vec<u8> {
 }
 
 fn rect(px: &mut [u8], x: usize, y: usize, w: usize, h: usize, color: u8) {
-    for row in y..(y + h).min(H) {
-        let start = row * W + x.min(W);
-        let end = row * W + (x + w).min(W);
-        px[start..end].fill(color);
-    }
+    SCREEN.rect(px, x, y, w, h, color);
 }
 
-/// Pixel width of `s` in the 3x5 font at `scale`.
-fn text_w(s: &str, scale: usize) -> usize {
-    (s.chars().count() * 4 * scale).saturating_sub(scale)
-}
-
-/// Draw `s` with the 3x5 font at `scale`, top-left at (`x`, `y`). Letters are
-/// drawn as capitals.
 fn text(px: &mut [u8], x: usize, y: usize, s: &str, color: u8, scale: usize) {
-    let char_w = 4 * scale;
-    for (n, ch) in s.chars().enumerate() {
-        for (r, bits) in glyph(ch.to_ascii_uppercase()).iter().enumerate() {
-            for c in 0..3 {
-                if bits & (0b100 >> c) != 0 {
-                    rect(px, x + n * char_w + c * scale, y + r * scale, scale, scale, color);
-                }
-            }
-        }
-    }
-}
-
-/// GIF writer that stores each frame as a delta: only the box of pixels that
-/// changed since the previous frame, with unchanged pixels left transparent.
-struct Writer {
-    enc: Encoder<File>,
-    /// What the viewer currently shows. `None` before the first frame.
-    prev: Option<Vec<u8>>,
-}
-
-impl Writer {
-    fn new(out: &Path) -> Result<Self, String> {
-        let file = File::create(out).map_err(|e| format!("could not create {}: {e}", out.display()))?;
-        let mut enc = Encoder::new(file, W as u16, H as u16, &palette()).map_err(|e| e.to_string())?;
-        enc.set_repeat(Repeat::Infinite).map_err(|e| e.to_string())?;
-        Ok(Writer { enc, prev: None })
-    }
-
-    fn write(&mut self, px: Vec<u8>, delay: u16) -> Result<(), String> {
-        let mut frame = match &self.prev {
-            None => Frame::from_indexed_pixels(W as u16, H as u16, px.clone(), None),
-            Some(prev) => Self::delta(prev, &px),
-        };
-        frame.delay = delay;
-        frame.dispose = DisposalMethod::Keep;
-        self.enc.write_frame(&frame).map_err(|e| e.to_string())?;
-        self.prev = Some(px);
-        Ok(())
-    }
-
-    fn delta(prev: &[u8], px: &[u8]) -> Frame<'static> {
-        let changed = |i: usize| prev[i] != px[i];
-        let (mut x0, mut y0, mut x1, mut y1) = (W, H, 0, 0);
-        for y in 0..H {
-            for x in 0..W {
-                if changed(y * W + x) {
-                    (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
-                }
-            }
-        }
-        if x0 > x1 {
-            // Nothing changed: a 1x1 transparent frame still carries the delay.
-            (x0, y0, x1, y1) = (0, 0, 0, 0);
-        }
-        let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
-        let mut sub = Vec::with_capacity(bw * bh);
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let i = y * W + x;
-                sub.push(if changed(i) { px[i] } else { CLEAR });
-            }
-        }
-        let mut frame = Frame::from_indexed_pixels(bw as u16, bh as u16, sub, Some(CLEAR));
-        frame.left = x0 as u16;
-        frame.top = y0 as u16;
-        frame
-    }
-}
-
-/// 3x5 bitmap glyphs, one row per entry, high bit on the left.
-fn glyph(ch: char) -> [u8; 5] {
-    match ch {
-        '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        '1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        '2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        '3' => [0b111, 0b001, 0b111, 0b001, 0b111],
-        '4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        '5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        '6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        '7' => [0b111, 0b001, 0b010, 0b010, 0b010],
-        '8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        'A' => [0b010, 0b101, 0b111, 0b101, 0b101],
-        'B' => [0b110, 0b101, 0b110, 0b101, 0b110],
-        'C' => [0b011, 0b100, 0b100, 0b100, 0b011],
-        'D' => [0b110, 0b101, 0b101, 0b101, 0b110],
-        'E' => [0b111, 0b100, 0b110, 0b100, 0b111],
-        'F' => [0b111, 0b100, 0b110, 0b100, 0b100],
-        'G' => [0b011, 0b100, 0b101, 0b101, 0b011],
-        'H' => [0b101, 0b101, 0b111, 0b101, 0b101],
-        'I' => [0b111, 0b010, 0b010, 0b010, 0b111],
-        'J' => [0b001, 0b001, 0b001, 0b101, 0b010],
-        'K' => [0b101, 0b101, 0b110, 0b101, 0b101],
-        'L' => [0b100, 0b100, 0b100, 0b100, 0b111],
-        'M' => [0b101, 0b111, 0b111, 0b101, 0b101],
-        'N' => [0b110, 0b101, 0b101, 0b101, 0b101],
-        'O' => [0b010, 0b101, 0b101, 0b101, 0b010],
-        'P' => [0b111, 0b101, 0b111, 0b100, 0b100],
-        'Q' => [0b010, 0b101, 0b101, 0b110, 0b011],
-        'R' => [0b110, 0b101, 0b110, 0b101, 0b101],
-        'S' => [0b011, 0b100, 0b010, 0b001, 0b110],
-        'T' => [0b111, 0b010, 0b010, 0b010, 0b010],
-        'U' => [0b101, 0b101, 0b101, 0b101, 0b111],
-        'V' => [0b101, 0b101, 0b101, 0b101, 0b010],
-        'W' => [0b101, 0b101, 0b111, 0b111, 0b101],
-        'X' => [0b101, 0b101, 0b010, 0b101, 0b101],
-        'Y' => [0b101, 0b101, 0b010, 0b010, 0b010],
-        'Z' => [0b111, 0b001, 0b010, 0b100, 0b111],
-        '-' => [0b000, 0b000, 0b111, 0b000, 0b000],
-        '|' => [0b010, 0b010, 0b010, 0b010, 0b010],
-        ',' => [0b000, 0b000, 0b000, 0b010, 0b100],
-        ':' => [0b000, 0b010, 0b000, 0b010, 0b000],
-        _ => [0; 5],
-    }
+    SCREEN.text(px, x, y, s, color, scale);
 }
 
 #[cfg(test)]
@@ -844,13 +750,9 @@ mod tests {
 
     #[test]
     fn rejects_bad_input() {
-        for (name, input) in [
-            ("empty", ""),
-            ("ragged", "@S\n."),
-            ("tile", "@Sx"),
-            ("walled-off", "@#S"),
-            ("no-robots", "..S"),
-        ] {
+        for (name, input) in
+            [("empty", ""), ("ragged", "@S\n."), ("tile", "@Sx"), ("walled-off", "@#S"), ("no-robots", "..S")]
+        {
             assert!(render_to(name, input).is_err(), "{name}");
         }
     }

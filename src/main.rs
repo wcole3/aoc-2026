@@ -1,4 +1,6 @@
 mod days;
+#[cfg(feature = "viz")]
+mod draw;
 mod utils;
 
 use std::process::ExitCode;
@@ -76,8 +78,7 @@ fn load(day: u8, example: bool) -> Result<String, String> {
 
 fn run_day(day: u8, part: Option<u8>, input: &str) {
     let d = days::get(day).expect("day number already validated");
-    let parts: [(u8, fn(&str) -> String); 2] = [(1, d.part1), (2, d.part2)];
-    for (n, f) in parts {
+    for (n, f) in [(1, d.part1), (2, d.part2)] {
         if part.is_some_and(|p| p != n) {
             continue;
         }
@@ -89,7 +90,7 @@ fn run_day(day: u8, part: Option<u8>, input: &str) {
 
 #[cfg(feature = "viz")]
 fn render_viz(day: u8) -> Result<(), String> {
-    let render = days::viz(day).ok_or(format!("day {day:02} has no viz.rs yet"))?;
+    let render = days::viz(day).ok_or_else(|| format!("no visualization for day {day:02}"))?;
     let input = utils::read_input(day)?;
     let out = utils::day_dir(day).join("viz.gif");
     render(&input, &out)?;
@@ -150,8 +151,14 @@ mod tests {
     #[test]
     fn parse_args_run() {
         assert!(matches!(parse_args(&a("3")), Ok(Command::Run { day: 3, part: None, example: false })));
-        assert!(matches!(parse_args(&a("3 -p 2 -e")), Ok(Command::Run { day: 3, part: Some(2), example: true })));
-        assert!(matches!(parse_args(&a("12 -e -p 1")), Ok(Command::Run { day: 12, part: Some(1), example: true })));
+        assert!(matches!(
+            parse_args(&a("3 -p 2 -e")),
+            Ok(Command::Run { day: 3, part: Some(2), example: true })
+        ));
+        assert!(matches!(
+            parse_args(&a("12 -e -p 1")),
+            Ok(Command::Run { day: 12, part: Some(1), example: true })
+        ));
     }
 
     #[test]

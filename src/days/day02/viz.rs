@@ -6,10 +6,9 @@
 //! The wheel on the left shows where the walker currently stands.
 
 use std::f64::consts::PI;
-use std::fs::File;
 use std::path::Path;
 
-use crate::days::gif::{DisposalMethod, Encoder, Frame, Repeat};
+use crate::draw::{Screen, Writer};
 
 use super::{COSTS, get_index};
 
@@ -80,10 +79,7 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
     let n = walks[0].steps.len();
 
     let canvas = Canvas::new(n);
-    let file = File::create(out).map_err(|e| format!("could not create {}: {e}", out.display()))?;
-    let mut enc = Encoder::new(file, canvas.w as u16, canvas.h as u16, &PALETTE)
-        .map_err(|e| e.to_string())?;
-    enc.set_repeat(Repeat::Infinite).map_err(|e| e.to_string())?;
+    let mut enc = Writer::new(out, canvas.screen(), &PALETTE, None)?;
 
     // Walking phase: both walks advance by the same number of steps per frame.
     let batch = n.div_ceil(WALK_FRAMES);
@@ -96,7 +92,7 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
         }
         canvas.progress(&mut px, done, n);
         canvas.text(&mut px, MARGIN, canvas.header_y(), &format!("{done}/{n}"), TEXT);
-        write(&mut enc, &canvas, px, 4)?;
+        enc.write(px, 4)?;
     }
 
     // Hold on the finished walks with both totals highlighted.
@@ -106,14 +102,7 @@ pub fn render(input: &str, out: &Path) -> Result<(), String> {
     }
     canvas.progress(&mut px, n, n);
     canvas.text(&mut px, MARGIN, canvas.header_y(), &format!("{n}/{n}"), TEXT);
-    write(&mut enc, &canvas, px, 400)
-}
-
-fn write(enc: &mut Encoder<File>, c: &Canvas, px: Vec<u8>, delay: u16) -> Result<(), String> {
-    let mut frame = Frame::from_indexed_pixels(c.w as u16, c.h as u16, px, None);
-    frame.delay = delay;
-    frame.dispose = DisposalMethod::Keep;
-    enc.write_frame(&frame).map_err(|e| e.to_string())
+    enc.write(px, 400)
 }
 
 /// One walk around the wheel, starting on red like `get_cost`.
@@ -252,12 +241,12 @@ impl Canvas {
         }
     }
 
+    fn screen(&self) -> Screen {
+        Screen { w: self.w, h: self.h }
+    }
+
     fn rect(&self, px: &mut [u8], x: usize, y: usize, w: usize, h: usize, color: u8) {
-        for row in y..(y + h).min(self.h) {
-            let start = row * self.w + x.min(self.w);
-            let end = row * self.w + (x + w).min(self.w);
-            px[start..end].fill(color);
-        }
+        self.screen().rect(px, x, y, w, h, color);
     }
 
     fn dot(&self, px: &mut [u8], x: i64, y: i64, color: u8) {
@@ -294,37 +283,7 @@ impl Canvas {
 
     /// Draw `s` with the 3x5 font, top-left at (`x`, `y`).
     fn text(&self, px: &mut [u8], x: usize, y: usize, s: &str, color: u8) {
-        let char_w = 4 * FONT_SCALE;
-        for (n, ch) in s.chars().enumerate() {
-            for (r, bits) in glyph(ch).iter().enumerate() {
-                for c in 0..3 {
-                    if bits & (0b100 >> c) != 0 {
-                        let gx = x + n * char_w + c * FONT_SCALE;
-                        let gy = y + r * FONT_SCALE;
-                        self.rect(px, gx, gy, FONT_SCALE, FONT_SCALE, color);
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// 3x5 bitmap glyphs, one row per entry, high bit on the left.
-fn glyph(ch: char) -> [u8; 5] {
-    match ch {
-        '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        '1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        '2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        '3' => [0b111, 0b001, 0b111, 0b001, 0b111],
-        '4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        '5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        '6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        '7' => [0b111, 0b001, 0b010, 0b010, 0b010],
-        '8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        'P' => [0b111, 0b101, 0b111, 0b100, 0b100],
-        '/' => [0b001, 0b001, 0b010, 0b100, 0b100],
-        _ => [0; 5],
+        self.screen().text(px, x, y, s, color, FONT_SCALE);
     }
 }
 

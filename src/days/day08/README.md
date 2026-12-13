@@ -4,7 +4,7 @@
 
 ## Approach
 
-Straightforward alogorithm for part 1, then day two used some back looking logic that i don't understand
+Straightforward algorithm for part 1, then day two used some back looking logic that i don't understand
 
 ## Visualization
 

@@ -20,7 +20,7 @@ Expanding the map cell by cell is impossible. After eight expansions the real in
 - The example matches a full breadth-first search at 0, 1, 2 and 3 expansions (40, 222, 1168, 6006). The tests cover 0 to 2 of these.
 - The real input matches a full breadth-first search at 0 and 1 expansions (1228 and 36826). The eight-expansion answer has no independent check.
 
-Part 2 is not solved. The pasted puzzle text covers part 1 only.
+There is no part 2.
 
 ## Visualization
 
@@ -33,7 +33,5 @@ The second scene joins rooms into a block of 19 x 19, small enough to draw cell 
 The last scene zooms out from that block to the whole workshop. Each level is 19 times wider than the one before, and each square in it is a whole block from the previous level. The white box marks the block that filled the screen one level earlier. Gold is the part of the final route that crosses what is on screen. By level 9 the map is 6,131,066,257,801 cells wide and the route across it is the answer.
 
 In the real input, a block always connects the same doors as the mundane room with the same name. The shortest route through a block also visits the same squares at every level, and only the distances grow.
-
-There is no scene for part 2.
 
 Regenerate with `cargo run --release --features viz -- viz 12`.
