@@ -21,6 +21,9 @@
 //! breadth-first search over the expanded map. It is an assumption, not a
 //! proof: every route it finds is valid, so it can only overestimate.
 
+#[cfg(feature = "viz")]
+pub mod viz;
+
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 

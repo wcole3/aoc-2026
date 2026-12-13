@@ -24,4 +24,16 @@ Part 2 is not solved. The pasted puzzle text covers part 1 only.
 
 ## Visualization
 
-_Not rendered yet. Run `cargo run --release --features viz -- viz 12` once `viz.rs` exists._
+![Day 12 visualization](viz.gif)
+
+The first scene floods all 36 mundane rooms from each door in turn. The teal lines are the shortest walks between doors. Some doors turn out not to connect at all, and two rooms with the same pattern differ only in their distances. So each room is then redrawn as a piece of pipe that joins the doors that connect.
+
+The second scene joins rooms into a block of 19 x 19, small enough to draw cell by cell. Blue is the search, which jumps from door to door using the distances already measured. Gold is the shortest route between the two doors that the final answer uses.
+
+The last scene zooms out from that block to the whole workshop. Each level is 19 times wider than the one before, and each square in it is a whole block from the previous level. The white box marks the block that filled the screen one level earlier. Gold is the part of the final route that crosses what is on screen. By level 9 the map is 6,131,066,257,801 cells wide and the route across it is the answer.
+
+In the real input, a block always connects the same doors as the mundane room with the same name. The shortest route through a block also visits the same squares at every level, and only the distances grow.
+
+There is no scene for part 2.
+
+Regenerate with `cargo run --release --features viz -- viz 12`.
